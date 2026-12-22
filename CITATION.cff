@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use the NMWI code or data, please cite the associated manuscript below."
+message: "If you use the NMWI code or associated datasets, please cite the manuscript described herein."
 
 title: "NMWI: Nasal Microbiome Wellness Index"
 type: software

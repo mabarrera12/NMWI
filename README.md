@@ -67,7 +67,7 @@ NMWI/
 │       ├── 10x10_cutoff_fold_results.csv
 │       ├── 10x10_cutoff_summary.csv
 │       ├── 10x10_oof_predictions.csv
-│       ├── NMWI_coefficients.csv
+│       ├── NMWI_coefficients_v1.0.csv
 │       ├── NMWI_sample_scores.csv
 │       ├── nested_loso_coefficients.tsv
 │       ├── nested_loso_oof_predictions.tsv
@@ -85,7 +85,8 @@ NMWI/
 └── README.md
 ```
 
-`Data/Input/` contains source files used directly by the analysis code. `Data/Output/` contains derived analysis results used by downstream notebooks. `Feature_tables/` contains the processed BioProject-level taxonomic feature tables.
+`Data/Input/` contains source files used directly by the analysis code. `Data/Output/` contains derived analysis results used by downstream notebooks. `Data/Output/NMWI_coefficients_v1.0.csv` is the complete, canonical NMWI model (intercept and all 184 feature coefficients, including zero-weight features). It is written only by `Codes/Manuscript-Figures/Figure2.ipynb`; no other notebook or script modifies it.
+`Feature_tables/` contains the processed BioProject-level taxonomic feature tables.
 
 ---
 

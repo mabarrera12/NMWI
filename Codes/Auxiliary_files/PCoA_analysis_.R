@@ -110,3 +110,43 @@ fig_Disease <- ggplot(pc_plot_data, aes(x, y, color = factor(Disease))) +
   theme(legend.title = element_blank())
 
 print(fig_Disease)
+
+
+# Load controls and extract abundances
+dat <- read.delim("Data/output/training_set.tsv", check.names = FALSE)
+dat <- subset(dat, Category == "control")
+taxa <- dat[, grepl("^d__", names(dat)), drop = FALSE]
+meta <- data.frame(
+  BioProject = factor(dat$`BioProject Number`),
+  Region = factor(dat$`16S Region`)
+)
+
+# Bray–Curtis and PERMANOVA
+bc <- vegdist(taxa, method = "bray")
+print(adonis2(bc ~ BioProject + Region, data = meta, permutations = 999))
+print(adonis2(bc ~ Region, data = meta, permutations = 999))
+print(table(meta$Region))
+
+# Beta dispersion
+disp <- betadisper(bc, meta$Region, type = "median")
+print(permutest(disp, permutations = 999))
+
+# Display plot only; labels use en dashes
+cols <- c("V1–V2" = "black", "V1–V3" = "#FF637D",
+          "V3–V4" = "#65D64A", "V4" = "#35A7FF")
+pch <- c("V1–V2" = 1, "V1–V3" = 2, "V3–V4" = 3, "V4" = 4)
+lev <- levels(disp$group)
+
+disp$vectors[, 1] <- -disp$vectors[, 1]
+disp$centroids[, 1] <- -disp$centroids[, 1]
+
+#pdf("Figure_S5.pdf", width = 8, height = 6, useDingbats = FALSE)
+
+plot(disp, main = "Bray–Curtis PCoA by 16S region",
+     xlab = "PCoA 1", ylab = "PCoA 2",
+     col = unname(cols[lev]), pch = unname(pch[lev]),
+     hull = TRUE, ellipse = FALSE, segments = TRUE,
+     seg.col = "grey80", seg.lwd = 0.6,
+     label = TRUE, label.cex = 1, cex = 0.7)
+
+#dev.off()

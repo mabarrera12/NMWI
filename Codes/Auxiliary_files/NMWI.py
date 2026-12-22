@@ -46,7 +46,6 @@ model_weights = pd.concat([
     sorted_coefficients
 ])
 model_weights.index.name = "Feature"
-model_weights.to_csv("Data/Output/NMWI_coefficients.csv")
 
 num_pos  = (sorted_coefficients["Coefficient"] > 0).sum()
 num_neg  = (sorted_coefficients["Coefficient"] < 0).sum()

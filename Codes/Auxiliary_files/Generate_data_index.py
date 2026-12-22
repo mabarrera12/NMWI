@@ -181,14 +181,19 @@ meta_filtered = meta_filtered[meta_filtered['BioProject Number'].isin(keep_biopr
 # Samples to keep after both filters
 keep_samples = meta_filtered['Sample ID'].unique() #1654 samples; above code was used just as a safety check
 
-# Filter ra_sub to the final set of samples
 ra_sub = ra_sub[keep_samples].copy()
 filtered_t = ra_sub.T.reset_index()
 filtered_t.rename(columns={'index': 'Sample ID'}, inplace=True)
 
-# === Merge metadata ===
+# === Merge sample metadata ===
 merged_meta = filtered_t.merge(sra_data, on='Sample ID', how='left')
-merged_meta = merged_meta.merge(df, on='BioProject Number', how='left')
+
+# === Add only new columns from df ===
+key = 'BioProject Number'
+cols_to_add = [col for col in df.columns
+               if col == key or col not in merged_meta.columns]
+
+merged_meta = merged_meta.merge(df[cols_to_add], on=key, how='left')
 
 
 meta_cols = [c for c in merged_meta.columns if not c.startswith("d__")]
