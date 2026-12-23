@@ -1,0 +1,7 @@
+# Send only the files the image needs
+*
+!pipeline/qiime_to_NMWI.sh
+!pipeline/classify_blocks.py
+!pipeline/clean_genus_table.py
+!pipeline/NMWI_coefficients.csv
+!pipeline/blocks.sha256
