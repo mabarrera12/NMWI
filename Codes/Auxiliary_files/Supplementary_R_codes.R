@@ -1,10 +1,8 @@
-library(openxlsx)
 library(dplyr)
 library(broom)
 library(lme4)
 library(lmerTest)
 
-setwd("NMWI")
 # ---------------- Clean variables for both analysis ----------------
 
 data <- read.csv("Data/Output/NMWI_sample_scores.csv")
