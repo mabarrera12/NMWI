@@ -1,4 +1,5 @@
 .DS_Store
 .Rhistory
 .RData
+*.private.md
 .Rproj.user/
