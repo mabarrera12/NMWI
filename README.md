@@ -1,4 +1,3 @@
-
 # A Health-Referenced Nasal Microbiome Wellness Index Derived from Multi-Study 16S rRNA Data
 
 **Barrera-Suarez, M.A., et al. — manuscript under review**
@@ -147,11 +146,11 @@ The easiest way to run it is the **Docker image**, which already contains QIIME 
 - About 20 GB of free disk space
 - Internet access for the first download (about 11 GB)
 
-Each sample takes about 3–5 minutes.
+Each sample takes about 3–5 minutes (longer on Apple Silicon Macs).
 
 ### Step 1. Install Docker
 
-- **Windows or macOS:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it, and wait until it says Docker is running. In Docker Desktop, go to **Settings → Resources** and set **Memory** to at least 8 GB. On Windows, accept the WSL 2 installation if it is offered.
+- **Windows or macOS:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it, and wait until it says Docker is running. In Docker Desktop, go to **Settings → Resources** and set **Memory** to at least 8 GB, or as close as your computer allows. On Windows, accept the WSL 2 installation if it is offered.
 - **Linux:** install [Docker Engine](https://docs.docker.com/engine/install/). To run Docker without `sudo`, follow the [post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/).
 
 Check that Docker works:
@@ -166,51 +165,104 @@ docker run --rm hello-world
 docker pull ghcr.io/mabarrera12/nmwi:dev
 ```
 
-On a Mac with Apple Silicon (M1, M2, M3, M4), use `docker pull --platform linux/amd64 ghcr.io/mabarrera12/nmwi:dev`. The image runs through emulation there, so it is slower.
+**Mac with Apple Silicon (M1–M4):** the image is built for Intel/AMD processors, because QIIME 2 2024.10 is not available for ARM. Plain `docker pull` therefore fails with `no matching manifest for linux/arm64`. Add `--platform linux/amd64` to both `docker pull` and `docker run`:
 
-### Step 3. Run the NMWI
+```bash
+docker pull --platform linux/amd64 ghcr.io/mabarrera12/nmwi:dev
+```
 
-Open a terminal in the folder that contains your FASTQ file(s).
+Docker then runs the image through emulation. This works but is slower. If your Docker Desktop has the option **Use Rosetta for x86_64/amd64 emulation on Apple Silicon** (under **Settings → General**), turning it on makes it faster.
+
+### Step 3. Organize your files
+
+Docker only sees the folder you share with it (see `-v` below), so keep your FASTQ files and results together in one project folder. For example:
+
+```text
+my_project/
+├── fastq/                  <- put your FASTQ files here
+│   ├── sampleA.fastq.gz
+│   └── sampleB.fastq.gz
+└── results/                <- created automatically by nmwi
+    ├── sampleA/
+    └── sampleB/
+```
+
+You don't have to create `results/`: nmwi creates the output folder if it does not exist, plus one subfolder per sample. The sample name is the file name without `.fastq` or `.fastq.gz`; for example, `SRR14705857_1.fastq.gz` becomes `SRR14705857_1`.
+
+### Step 4. Run the NMWI
+
+Run these from the project folder (`my_project`).
 
 **macOS / Linux:**
 
 ```bash
 docker run --rm -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:dev \
-  nmwi -i /data/sample.fastq.gz -o /data/results
+  nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
+```
+
+**Mac with Apple Silicon:** the same, with `--platform linux/amd64`:
+
+```bash
+docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:dev \
+  nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/sample.fastq.gz -o /data/results
+docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
 ```
 
-Replace `sample.fastq.gz` with the name of your file. What the parts mean:
+> **Tip:** the `\` at the end of a line means "the command continues on the next line". If your terminal shows `>` and waits, the command was cut. Press **Ctrl+C** and paste the whole command again, or write it on one line without the `\`.
 
-- `-v "$PWD":/data` makes your current folder visible inside the container as `/data`, so input and output paths must start with `/data/`.
-- `-u $(id -u):$(id -g)` makes you the owner of the result files.
-- On Apple Silicon, add `--platform linux/amd64` after `--rm`.
+#### Command explanation
 
-**Several samples (macOS / Linux):**
+`nmwi -i … -o …` runs the NMWI pipeline: it reads one FASTQ file and writes that sample's NMWI score to the output folder. Everything before `nmwi` only tells Docker how to start the pipeline and is the same for every run.
 
-```bash
-for f in *.fastq.gz; do
-  docker run --rm -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:dev \
-    nmwi -i "/data/$f" -o /data/results
-done
-```
+**nmwi options:**
 
-If your files are paired-end, loop over the forward files only (for example `*_1.fastq.gz`).
+| Option        | Meaning                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                    |
+| `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o /data/results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
+| `-b FOLDER` | Folder with the SILVA classifier blocks. **Not needed with Docker**, because the blocks are inside the image. Use it only when running without Docker (see below).                                                                   |
+| `-h`        | Show the help and exit.                                                                                                                                                                                                                    |
+| `-v`        | Show the pipeline version and exit.                                                                                                                                                                                                        |
 
-Show all options with:
+**Docker settings** (copy them as shown)
+
+- `-v "$PWD":/data` shares your project folder with the pipeline, where it is called `/data`. The pipeline can't see anything else on your computer, so every path you give `nmwi` must start with `/data/`. For example, `~/my_project/fastq/sampleA.fastq.gz` becomes `/data/fastq/sampleA.fastq.gz`.
+- `--rm` deletes the container after the run. Your results are kept, because they are written to your own folder.
+- `-u $(id -u):$(id -g)` (**macOS / Linux**) makes you the owner of the result files, so you can edit or delete them. Not needed on Windows.
+- `--platform linux/amd64` (**Apple Silicon Macs only**) runs the Intel/AMD version of the image.
+- `ghcr.io/mabarrera12/nmwi:dev` is the NMWI image and its version tag (`dev`).
+
+Note that `-v` means different things in the two places: before the image name it is Docker's "share a folder" option; after `nmwi` it shows the NMWI version.
+
+Show the help with:
 
 ```bash
 docker run --rm ghcr.io/mabarrera12/nmwi:dev nmwi -h
 ```
 
-### Step 4. Read the results
+(add `--platform linux/amd64` on Apple Silicon).
 
-Each sample gets its own folder, `results/<sample>/`:
+#### Several samples (macOS / Linux)
+
+```bash
+for f in fastq/*.fastq.gz; do
+  docker run --rm -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:dev \
+    nmwi -i "/data/$f" -o /data/results
+done
+```
+
+`$f` takes each file name in turn (for example `fastq/sampleA.fastq.gz`), so `/data/$f` is its path inside the container. For paired-end data, loop over the forward files only: `fastq/*_1.fastq.gz`. On Apple Silicon, add `--platform linux/amd64`.
+
+### Step 5. Read the results
+
+At the end, nmwi prints the score and `Done. Results in: /data/results/<sample>`. That is the container's name for `my_project/results/<sample>` on your computer.
+
+Each sample folder contains:
 
 | File                                                 | Content                                                                                                                                    |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -233,16 +285,16 @@ Notes:
 
 ### Running on an HPC cluster (Apptainer / Singularity)
 
-Many clusters do not allow Docker but provide Apptainer, which can run the same image:
+Many clusters do not allow Docker but provide Apptainer, which can run the same image. Apptainer shares your folders automatically, so use normal paths (no `/data/`):
 
 ```bash
 apptainer pull nmwi.sif docker://ghcr.io/mabarrera12/nmwi:dev     # once
-apptainer exec nmwi.sif nmwi -i sample.fastq.gz -o results
+apptainer exec nmwi.sif nmwi -i fastq/sampleA.fastq.gz -o results
 ```
 
 - Request at least 8 GB of memory for the job.
 - If `/tmp` on the compute node is small, set `TMPDIR` to a larger folder first, for example `export TMPDIR=$PWD/tmp && mkdir -p $TMPDIR`.
-- If your data are outside your home folder, add `--bind /path/to/data` after `exec`.
+- If your data are on a file system that is not shared automatically, add `--bind /path/to/data` after `exec`.
 
 ### Running without Docker
 
@@ -264,6 +316,8 @@ Then, with the QIIME 2 environment activated:
 ```bash
 bash pipeline/qiime_to_NMWI.sh -i sample.fastq.gz -o results -b silva_blocks
 ```
+
+Here `-b silva_blocks` tells the script where the blocks are. The other options are the same as above.
 
 ---
 
