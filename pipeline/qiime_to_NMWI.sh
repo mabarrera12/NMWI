@@ -85,9 +85,6 @@ fi
 command -v qiime >/dev/null || die "qiime not found. Activate QIIME 2 $QIIME_VERSION first."
 command -v biom  >/dev/null || die "biom not found. It is part of the QIIME 2 environment."
 command -v python >/dev/null || die "python not found. It is part of the QIIME 2 environment."
-FOUND_VERSION=$(qiime --version)
-[[ "$FOUND_VERSION" == *"version $QIIME_VERSION."* ]] \
-  || die "QIIME 2 $QIIME_VERSION is required, found: $FOUND_VERSION"
 
 # Memory (warning only)
 RAM_GB=""
@@ -107,6 +104,34 @@ TMP_GB=$(df -Pk "$TMP_PATH" | awk 'NR==2 {print int($4 / 1048576)}')
 if [ "$TMP_GB" -lt "$MIN_TMP_GB" ]; then
   warn "${TMP_GB} GB free in $TMP_PATH; ${MIN_TMP_GB} GB recommended. Set TMPDIR to a larger disk."
 fi
+
+# Writable settings and cache folders. Inside a read-only container
+# (Apptainer) QIIME 2 cannot write to its default folders, so use the
+# usual ones in $HOME or, if those are not writable, folders in TMP_PATH.
+writable() { mkdir -p "$1" 2>/dev/null && [ -w "$1" ]; }
+first_writable() {
+  local d
+  for d in "$@"; do writable "$d" && { echo "$d"; return 0; }; done
+  echo "ERROR: none of these folders is writable: $*" >&2; return 1
+}
+CONF_DIR=$(first_writable "${XDG_CONFIG_HOME:-$HOME/.config}" "$HOME/.config" "$TMP_PATH/nmwi-$(id -u)/config")
+CACHE_DIR=$(first_writable "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.cache" "$TMP_PATH/nmwi-$(id -u)/cache")
+export XDG_CONFIG_HOME="$CONF_DIR" XDG_CACHE_HOME="$CACHE_DIR"
+
+# QIIME 2 needs a qiime2_config.toml. If none exists and it cannot create its
+# default one, write QIIME 2's own default file to the settings folder.
+Q2_CONF="$XDG_CONFIG_HOME/qiime2/qiime2_config.toml"
+if [ -z "${QIIME2_CONFIG:-}" ] && [ -n "${CONDA_PREFIX:-}" ] && [ ! -f "$Q2_CONF" ] \
+   && [ ! -f "$CONDA_PREFIX/etc/qiime2_config.toml" ] && [ ! -w "$CONDA_PREFIX/etc" ]; then
+  mkdir -p "$(dirname "$Q2_CONF")"
+  python -c 'import sys, tomlkit; from qiime2.sdk.parallel_config import VENDORED_CONFIG
+with open(sys.argv[1], "w") as fh: tomlkit.dump(VENDORED_CONFIG, fh)' "$Q2_CONF"
+fi
+
+# QIIME 2 version
+FOUND_VERSION=$(qiime --version)
+[[ "$FOUND_VERSION" == *"version $QIIME_VERSION."* ]] \
+  || die "QIIME 2 $QIIME_VERSION is required, found: $FOUND_VERSION"
 
 # -----------------------------------------------------------------------------
 # PART 5. Sample name and output folder
