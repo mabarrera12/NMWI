@@ -124,7 +124,7 @@ NMWI/
 
 `Data/Input/` contains the source files used by the analysis code, and `Data/Output/` contains the derived results read by the notebooks; see [Data and outputs](#data-and-outputs) for a description of each file.
 `Feature_tables/` contains the processed BioProject-level taxonomic feature tables.
-`pipeline/` contains the workflow that computes the NMWI from a FASTQ file (see [Part 1](#part-1-score-your-own-samples)). `pipeline/NMWI_coefficients.csv` is an identical copy of `Data/Output/NMWI_coefficients_v1.0.csv`, kept next to the script so the pipeline and the Docker image use the same final model. `Dockerfile` and `.github/workflows/docker.yml` build the Docker image of that workflow.
+`pipeline/` contains the workflow that computes the NMWI from a FASTQ file (see [Part 2](#part-2-score-your-own-samples)). `pipeline/NMWI_coefficients.csv` is an identical copy of `Data/Output/NMWI_coefficients_v1.0.csv`, kept next to the script so the pipeline and the Docker image use the same final model. `Dockerfile` and `.github/workflows/docker.yml` build the Docker image of that workflow.
 
 ### Software requirements
 
@@ -250,10 +250,7 @@ Derived results read by the manuscript notebooks. Each file is written by the sc
 
 ## Part 2: Score your own samples
 
-![NMWI scoring pipeline](NMWI/pipeline/NMWI_pipeline_workflow.png)
-
-
-
+![NMWI scoring pipeline](pipeline/NMWI_pipeline_workflow.png)
 
 The `pipeline/` folder contains a workflow that takes **one 16S rRNA FASTQ file** and returns its **NMWI score**. It uses QIIME 2 2024.10 and the same processing used to build the model:
 
