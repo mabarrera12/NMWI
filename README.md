@@ -350,13 +350,14 @@ docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/fas
 
 **nmwi options:**
 
-| Option        | Meaning                                                                                                                                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                    |
+
+| Option      | Meaning                                                                                                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                          |
 | `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o /data/results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
 | `-b FOLDER` | Folder with the SILVA classifier blocks. **Not needed with Docker**, because the blocks are inside the image. Use it only when running without Docker (see below).                                                                   |
-| `-h`        | Show the help and exit.                                                                                                                                                                                                                    |
-| `-v`        | Show the pipeline version and exit.                                                                                                                                                                                                        |
+| `-h`        | Show the help and exit.                                                                                                                                                                                                              |
+| `-v`        | Show the pipeline version and exit.                                                                                                                                                                                                  |
 
 **Docker settings** (copy them as shown)
 
@@ -393,11 +394,12 @@ At the end, nmwi prints the score and `Done. Results in: /data/results/<sample>`
 
 Each sample folder contains:
 
-| File                                                 | Content                                                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<sample>_NMWI_score.tsv`                          | **The NMWI score**                                                                                                                   |
-| `<sample>_NMWI_features.tsv`                       | Relative abundance of the 184 NMWI features                                                                                                |
-| `<sample>_genus.tsv`, `<sample>_genus_clean.tsv` | Genus-level counts before and after taxonomy cleaning                                                                                      |
+
+| File                                             | Content                                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<sample>_NMWI_score.tsv`                        | **The NMWI score**                                                                                                                        |
+| `<sample>_NMWI_features.tsv`                     | Relative abundance of the 184 NMWI features                                                                                               |
+| `<sample>_genus.tsv`, `<sample>_genus_clean.tsv` | Genus-level counts before and after taxonomy cleaning                                                                                     |
 | `1_…` to `7_….qza`                             | QIIME 2 intermediate files (`4_…_stats_single.qza` holds the DADA2 read counts); open them at [view.qiime2.org](https://view.qiime2.org) |
 
 Example score file:
@@ -454,7 +456,7 @@ Citation metadata are provided in [`CITATION.cff`](CITATION.cff). GitHub's **Cit
 
 The preferred citation is the associated manuscript:
 
-> Barrera-Suarez, M.A., et al. *A Health-Referenced Nasal Microbiome Wellness Index Derived from Multi-Study 16S rRNA Data.* Manuscript under review.
+> Barrera-Suarez, M.A., et al. *A Nasal Microbiome Wellness Index for Health-Referenced Scoring Across Heterogeneous 16S rRNA Gene Amplicon Datasets* Manuscript under review.
 
 The citation metadata will be updated with the final journal and DOI after publication.
 
