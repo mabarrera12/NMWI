@@ -1,4 +1,4 @@
-# A Health-Referenced Nasal Microbiome Wellness Index Derived from Multi-Study 16S rRNA Data
+# ****A Nasal Microbiome Wellness Index for Health-Referenced Scoring Across Heterogeneous 16S rRNA Gene Amplicon Datasets****
 
 **Barrera-Suarez, M.A., et al. — manuscript under review**
 
@@ -14,7 +14,8 @@ A score of zero is the model-derived decision boundary and should not be interpr
 
 > **Repository scope:** this repository contains curated metadata, processed taxonomic feature tables, derived analysis outputs, model-analysis code, and notebooks used to reproduce the NMWI manuscript analyses and figures.
 >
-> **Want to score your own samples?** See [Compute the NMWI for your own samples](#compute-the-nmwi-for-your-own-samples). A ready-to-use Docker image takes one 16S rRNA FASTQ file and returns its NMWI score.
+> - **Want to reproduce the manuscript analyses and figures?** See [Part 1: Reproduce the study](#part-1-reproduce-the-study).
+> - **Want to score your own samples?** See [Part 2: Score your own samples](#part-2-score-your-own-samples). A ready-to-use Docker image takes one 16S rRNA FASTQ file and returns its NMWI score.
 
 ---
 
@@ -39,7 +40,28 @@ The final NMWI model retains **24 non-zero taxonomic coefficients** from the 184
 
 ---
 
-## Repository structure
+## NMWI model
+
+The final NMWI is implemented with scikit-learn logistic regression using:
+
+```python
+LogisticRegression(
+    penalty="l1",
+    solver="liblinear",
+    class_weight="balanced",
+    C=0.9375,
+    max_iter=2000,
+    random_state=42
+)
+```
+
+The model is fit to the **184 relative-abundance features without additional transformation or standardization**. The NMWI score for a sample is obtained using the model's `decision_function`, corresponding to the fitted log-odds of the healthy/control class.
+
+---
+
+## Part 1: Reproduce the study
+
+### Repository structure
 
 ```text
 NMWI/
@@ -102,30 +124,131 @@ NMWI/
 
 `Data/Input/` contains the source files used by the analysis code, and `Data/Output/` contains the derived results read by the notebooks; see [Data and outputs](#data-and-outputs) for a description of each file.
 `Feature_tables/` contains the processed BioProject-level taxonomic feature tables.
-`pipeline/` contains the workflow that computes the NMWI from a FASTQ file (see below). `pipeline/NMWI_coefficients.csv` is an identical copy of `Data/Output/NMWI_coefficients_v1.0.csv`, kept next to the script so the pipeline and the Docker image use the same final model. `Dockerfile` and `.github/workflows/docker.yml` build the Docker image of that workflow.
+`pipeline/` contains the workflow that computes the NMWI from a FASTQ file (see [Part 1](#part-1-score-your-own-samples)). `pipeline/NMWI_coefficients.csv` is an identical copy of `Data/Output/NMWI_coefficients_v1.0.csv`, kept next to the script so the pipeline and the Docker image use the same final model. `Dockerfile` and `.github/workflows/docker.yml` build the Docker image of that workflow.
 
----
+### Software requirements
 
-## NMWI model
+The Python analyses were developed and tested using the versions specified in [`environment.yml`](environment.yml):
 
-The final NMWI is implemented with scikit-learn logistic regression using:
-
-```python
-LogisticRegression(
-    penalty="l1",
-    solver="liblinear",
-    class_weight="balanced",
-    C=0.9375,
-    max_iter=2000,
-    random_state=42
-)
+```text
+Python: 3.12.2
+pandas: 2.3.2
+numpy: 2.2.6
+scipy: 1.16.2
+scikit-learn: 1.7.2
+matplotlib: 3.10.6
+seaborn: 0.13.2
+openpyxl: 3.1.5
+jupyter: 1.1.1
 ```
 
-The model is fit to the **184 relative-abundance features without additional transformation or standardization**. The NMWI score for a sample is obtained using the model's `decision_function`, corresponding to the fitted log-odds of the healthy/control class.
+The R analyses are in two scripts in `Codes/Auxiliary_files/`.
+
+The PCoA/PERMANOVA analysis for Figure 1g (`PCoA_analysis_.R`) uses:
+
+```text
+vegan: 2.7-1
+ade4: 1.7-23
+ggplot2: 3.5.2
+```
+
+The covariate-adjusted regression models and the HVR/study sensitivity analysis (`Supplementary_R_codes.R`) use:
+
+```text
+lme4: 1.1-37
+lmerTest
+dplyr
+broom
+```
+
+The R packages can be installed with:
+
+```r
+install.packages("remotes")
+
+# PCoA_analysis_.R
+remotes::install_version("vegan", version = "2.7-1")
+remotes::install_version("ade4", version = "1.7-23")
+remotes::install_version("ggplot2", version = "3.5.2")
+
+# Supplementary_R_codes.R
+remotes::install_version("lme4", version = "1.1-37")
+install.packages(c("lmerTest", "dplyr", "broom"))
+```
+
+### Set up the environment
+
+#### 1. Clone the repository
+
+```bash
+git clone https://github.com/mabarrera12/NMWI.git
+cd NMWI
+```
+
+All commands below assume the repository root (`NMWI/`) is the working directory.
+
+#### 2. Create and activate the Python environment
+
+```bash
+conda env create -f environment.yml
+conda activate nmwi
+```
+
+Start Jupyter with:
+
+```bash
+jupyter notebook
+```
+
+The manuscript notebooks contain setup code that finds the repository root (the folder containing environment.yml), whatever the folder is named, and sets it as the working directory.
+
+### Run the notebooks
+
+Run the manuscript notebooks in:
+
+```text
+Codes/Manuscript-Figures/
+```
+
+Each notebook reproduces the corresponding manuscript figure or table and calls the required auxiliary code when needed. Computationally intensive analyses, including nested LOSO and repeated 10×10 cross-validation, have already been run. Their outputs are stored in:
+
+```text
+Data/Output/
+```
+
+To reduce runtime, the notebooks read these precomputed CSV/TSV files rather than rerunning the analyses. The notebooks indicate which auxiliary scripts generated the corresponding outputs. Users who wish to reproduce the intensive analyses from scratch can run the scripts in:
+
+```text
+Codes/Auxiliary_files/
+```
+
+### Data and outputs
+
+#### `Data/Input/`
+
+- `Additional file 1.xlsx` — study- and sample-level metadata used to define the development and validation cohorts.
+- `AlphaDiversity_metrics.csv` — alpha-diversity metrics computed using QIIME 2 and exported to CSV for downstream analyses.
+
+#### `Data/Output/`
+
+Derived results read by the manuscript notebooks. Each file is written by the script or notebook named below.
+
+- `NMWI_coefficients_v1.0.csv` — the complete, canonical NMWI model: intercept and all 184 feature coefficients, including zero-weight features. Written only by `Codes/Manuscript-Figures/Figure2.ipynb`; no other notebook or script modifies it.
+- `NMWI_sample_scores.csv` — NMWI score and sample metadata (disease, sex, age, sampling location, 16S region) for the 1,654 development samples. Written by `Figure2.ipynb`.
+- `Table_S7.csv` — Supplementary Table S7: the model coefficients with their taxonomy. Written by `make_Table_S7.py` from `NMWI_coefficients_v1.0.csv`.
+- `training_set.tsv` — relative abundances of the 184 features with study- and sample-level metadata for the 1,654 development samples. Written by `Generate_data_index.py`.
+- `Genus_level_raw_count_featureTable.tsv` — raw genus-level read counts of the 184 features for the same samples. Written by `Generate_data_index.py`.
+- `nested_loso_oof_predictions.tsv`, `nested_loso_summary.tsv`, `nested_loso_coefficients.tsv` — nested leave-one-study-out (LOSO) validation: held-out predictions for each sample, performance and selected `C` per fold, and coefficients per fold. Written by `nested_LOSO.py`.
+- `10x10_oof_predictions.csv`, `10x10_cutoff_fold_results.csv`, `10x10_cutoff_summary.csv` — repeated 10×10 cross-validation: out-of-fold predictions, and performance across score cutoffs per fold and summarized. Written by `10x10cv.py`.
+
+### Reproducibility notes
+
+- Run notebooks **top to bottom in a fresh kernel**.
+- Run scripts from the repository root unless the script explicitly identifies the project root itself.
 
 ---
 
-## Compute the NMWI for your own samples
+## Part 2: Score your own samples
 
 The `pipeline/` folder contains a workflow that takes **one 16S rRNA FASTQ file** and returns its **NMWI score**. It uses QIIME 2 2024.10 and the same processing used to build the model:
 
@@ -139,6 +262,8 @@ The classifier is stored in 15 blocks that are loaded one at a time. This gives 
 
 The easiest way to run it is the **Docker image**, which already contains QIIME 2, the classifier and the model.
 
+### Requirements
+
 **Input:** one FASTQ file per sample (`.fastq` or `.fastq.gz`): single-end reads, or the forward reads (`_1`) of paired-end data. Reverse reads (`_2`) are not used.
 
 **You need:**
@@ -149,6 +274,8 @@ The easiest way to run it is the **Docker image**, which already contains QIIME 
 - Internet access for the first download (about 11 GB)
 
 Each sample takes about 3–5 minutes (longer on Apple Silicon Macs).
+
+For **HPC Cluster**: follow the steps outlined [below](#running-on-an-hpc-cluster-apptainer--singularity).
 
 ### Step 1. Install Docker
 
@@ -320,138 +447,6 @@ bash pipeline/qiime_to_NMWI.sh -i sample.fastq.gz -o results -b silva_blocks
 ```
 
 Here `-b silva_blocks` tells the script where the blocks are. The other options are the same as above.
-
----
-
-## Environment and software requirements
-
-The Python analyses were developed and tested using the versions specified in [`environment.yml`](environment.yml):
-
-```text
-Python: 3.12.2
-pandas: 2.3.2
-numpy: 2.2.6
-scipy: 1.16.2
-scikit-learn: 1.7.2
-matplotlib: 3.10.6
-seaborn: 0.13.2
-openpyxl: 3.1.5
-jupyter: 1.1.1
-```
-
-The R analyses are in two scripts in `Codes/Auxiliary_files/`.
-
-The PCoA/PERMANOVA analysis for Figure 1g (`PCoA_analysis_.R`) uses:
-
-```text
-vegan: 2.7-1
-ade4: 1.7-23
-ggplot2: 3.5.2
-```
-
-The covariate-adjusted regression models and the HVR/study sensitivity analysis (`Supplementary_R_codes.R`) use:
-
-```text
-lme4: 1.1-37
-lmerTest
-dplyr
-broom
-```
-
-The R packages can be installed with:
-
-```r
-install.packages("remotes")
-
-# PCoA_analysis_.R
-remotes::install_version("vegan", version = "2.7-1")
-remotes::install_version("ade4", version = "1.7-23")
-remotes::install_version("ggplot2", version = "3.5.2")
-
-# Supplementary_R_codes.R
-remotes::install_version("lme4", version = "1.1-37")
-install.packages(c("lmerTest", "dplyr", "broom"))
-```
-
----
-
-## How to set up the environment
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/mabarrera12/NMWI.git
-cd NMWI
-```
-
-All commands below assume the repository root (`NMWI/`) is the working directory.
-
-### 2. Create and activate the Python environment
-
-```bash
-conda env create -f environment.yml
-conda activate nmwi
-```
-
-Start Jupyter with:
-
-```bash
-jupyter notebook
-```
-
-The manuscript notebooks contain setup code that identifies the `NMWI` repository root and sets it as the working directory.
-
----
-
-## How to run
-
-Run the manuscript notebooks in:
-
-```text
-Codes/Manuscript-Figures/
-```
-
-Each notebook reproduces the corresponding manuscript figure or table and calls the required auxiliary code when needed. Computationally intensive analyses, including nested LOSO and repeated 10×10 cross-validation, have already been run. Their outputs are stored in:
-
-```text
-Data/Output/
-```
-
-To reduce runtime, the notebooks read these precomputed CSV/TSV files rather than rerunning the analyses. The notebooks indicate which auxiliary scripts generated the corresponding outputs. Users who wish to reproduce the intensive analyses from scratch can run the scripts in:
-
-```text
-Codes/Auxiliary_files/
-```
-
----
-
-## Data and outputs
-
-### `Data/Input/`
-
-- `Additional file 1.xlsx` — study- and sample-level metadata used to define the development and validation cohorts.
-- `AlphaDiversity_metrics.csv` — alpha-diversity metrics computed using QIIME 2 and exported to CSV for downstream analyses.
-
-### `Data/Output/`
-
-Derived results read by the manuscript notebooks. Each file is written by the script or notebook named below.
-
-- `NMWI_coefficients_v1.0.csv` — the complete, canonical NMWI model: intercept and all 184 feature coefficients, including zero-weight features. Written only by `Codes/Manuscript-Figures/Figure2.ipynb`; no other notebook or script modifies it.
-- `NMWI_sample_scores.csv` — NMWI score and sample metadata (disease, sex, age, sampling location, 16S region) for the 1,654 development samples. Written by `Figure2.ipynb`.
-- `Table_S7.csv` — Supplementary Table S7: the model coefficients with their taxonomy. Written by `make_Table_S7.py` from `NMWI_coefficients_v1.0.csv`.
-- `training_set.tsv` — relative abundances of the 184 features with study- and sample-level metadata for the 1,654 development samples. Written by `Generate_data_index.py`.
-- `Genus_level_raw_count_featureTable.tsv` — raw genus-level read counts of the 184 features for the same samples. Written by `Generate_data_index.py`.
-- `nested_loso_oof_predictions.tsv`, `nested_loso_summary.tsv`, `nested_loso_coefficients.tsv` — nested leave-one-study-out (LOSO) validation: held-out predictions for each sample, performance and selected `C` per fold, and coefficients per fold. Written by `nested_LOSO.py`.
-- `10x10_oof_predictions.csv`, `10x10_cutoff_fold_results.csv`, `10x10_cutoff_summary.csv` — repeated 10×10 cross-validation: out-of-fold predictions, and performance across score cutoffs per fold and summarized. Written by `10x10cv.py`.
-
----
-
-## Reproducibility notes
-
-- Run notebooks **top to bottom in a fresh kernel**.
-- Run scripts from the repository root unless the script explicitly identifies the project root itself.
-
----
 
 ## Citation
 
