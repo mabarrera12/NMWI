@@ -250,6 +250,11 @@ Derived results read by the manuscript notebooks. Each file is written by the sc
 
 ## Part 2: Score your own samples
 
+![NMWI scoring pipeline](NMWI/pipeline/NMWI_pipeline_workflow.png)
+
+
+
+
 The `pipeline/` folder contains a workflow that takes **one 16S rRNA FASTQ file** and returns its **NMWI score**. It uses QIIME 2 2024.10 and the same processing used to build the model:
 
 1. Denoising with DADA2 (`--p-trim-left 15 --p-trunc-len 0 --p-trunc-q 20`)
