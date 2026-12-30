@@ -257,10 +257,10 @@ The computer requirements depend on the option you choose below.
 Both options run the same pipeline.
 
 
-| Option                                                             | Best for                                    | You need                                                                                                  |
-| -------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [**A. Docker**](#option-a-docker) (recommended)                    | Your own computer (Windows, macOS or Linux) | Docker, 8 GB of RAM, about 20 GB of free disk space                                                       |
-| [**B. Without Docker**](#option-b-without-docker)                  | Computers where you cannot install Docker   | QIIME 2 2024.10 (amplicon distribution), at least 4 GB of available memory, about 7 GB of free disk space |
+| Option                                            | Best for                                    | You need                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [**A. Docker**](#option-a-docker) (recommended)   | Your own computer (Windows, macOS or Linux) | Docker, 8 GB of RAM, about 20 GB of free disk space                                                       |
+| [**B. Without Docker**](#option-b-without-docker) | Computers where you cannot install Docker   | QIIME 2 2024.10 (amplicon distribution), at least 4 GB of available memory, about 7 GB of free disk space |
 
 Option A downloads about 11 GB the first time, and QIIME 2 is included. Option B downloads 4.6 GB, and you install QIIME 2 yourself.
 
@@ -283,7 +283,7 @@ Each command reads one FASTQ file and writes that sample's NMWI score to the out
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                    |
 | `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
-| `-b FOLDER` | Folder with the SILVA classifier blocks. Only needed in [Option B](#option-b-without-docker); the Docker image already includes them.                                                                                       |
+| `-b FOLDER` | Folder with the SILVA classifier blocks. Only needed in [Option B](#option-b-without-docker); the Docker image already includes them.                                                                                          |
 | `-h`        | Show the help and exit.                                                                                                                                                                                                        |
 | `-v`        | Show the pipeline version and exit.                                                                                                                                                                                            |
 
@@ -409,26 +409,54 @@ Each sample folder contains:
 
 You need **QIIME 2 2024.10 (amplicon distribution)**; other versions will not work. If you don't have it, install it with conda from the [QIIME 2 website](https://library.rachis.org/install/qiime2), selecting version 2024.10. On Windows, use WSL2.
 
-Then download the 19 classifier files (15 blocks plus 4 support files) from [release v1.0](https://github.com/mabarrera12/NMWI/releases/tag/v1.0) and check them:
+Then download the necessary scripts and classifier files:
 
 ```bash
-git clone https://github.com/mabarrera12/NMWI.git
-cd NMWI
-mkdir silva_blocks && cd silva_blocks
-for f in $(awk '{print $2}' ../pipeline/blocks.sha256); do
-  curl -fLO "https://github.com/mabarrera12/NMWI/releases/download/v1.0/$f"
-done
-sha256sum -c ../pipeline/blocks.sha256
-cd ..
+mkdir -p NMWI_tool/pipeline; cd NMWI_tool
+(
+  set -e
+  for f in qiime_to_NMWI.sh classify_blocks.py clean_genus_table.py NMWI_coefficients.csv blocks.sha256; do
+    curl -fL --retry 3 \
+      -o "pipeline/$f" \
+      "https://raw.githubusercontent.com/mabarrera12/NMWI/main/pipeline/$f"
+  done
+)
 ```
-
-Then, within the activated QIIME 2 environment:
 
 ```bash
-bash pipeline/qiime_to_NMWI.sh -i sample.fastq.gz -o results -b silva_blocks
+mkdir -p silva_blocks
+
+(
+  set -e
+  cd silva_blocks
+  while read -r checksum filename; do
+    curl -fL --retry 3 \
+      -o "$filename" \
+      "https://github.com/mabarrera12/NMWI/releases/download/v1.0/$filename"
+  done < ../pipeline/blocks.sha256
+)
+
+(cd silva_blocks && shasum -a 256 -c ../pipeline/blocks.sha256)
 ```
 
-Or for multiple samples:
+Do not continue unless every file reports OK. These model downloads are approximately 4.6 GB and happen once, not for every sample.
+
+From the `NMWI_tool` folder, activate QIIME 2 (use the name of your environment):
+
+```Shell
+conda activate qiime2-amplicon-2024.10 # or the name of your environment
+```
+
+The run one sample: 
+
+```bash
+bash pipeline/qiime_to_NMWI.sh \
+  -i path/to/sampleA.fastq.gz \
+  -o results \
+  -b silva_blocks
+```
+
+For several samples, put the files in a folder called `fastq` inside `NMWI_tool` and run:
 
 ```bash
 for f in fastq/*.fastq.gz; do
