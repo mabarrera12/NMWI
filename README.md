@@ -238,12 +238,13 @@ The `pipeline/` folder contains a workflow that takes **one 16S rRNA FASTQ file*
 4. Collapse to genus level and taxonomy cleaning (the same cleaning as the training code)
 5. Relative abundance over the 184 NMWI features, then the score from `NMWI_coefficients.csv`
 
-**Notes:** 
+**Notes:**
+
 - The classifier is stored in 15 blocks that are loaded one at a time. This gives results identical to `qiime feature-classifier classify-sklearn` but needs about 1 GB of memory for taxonomy instead of about 20 GB.
 - Samples are processed one at a time here, while in the manuscript DADA2 was run per BioProject. Scores can therefore differ slightly from those in `Data/Output/NMWI_sample_scores.csv`.
 - The pipeline does not overwrite results. To rerun a sample, choose another `-o` folder or delete the old one.
 
-There are three ways to run it: with **Docker** (our recommendation), on an **HPC cluster**, or **without Docker**. See [Choose how to run it](#choose-how-to-run-it).
+There are two ways to run it: with **Docker** (our recommendation) or **without Docker**. See [Choose how to run it](#choose-how-to-run-it).
 
 ### Requirements
 
@@ -253,38 +254,38 @@ The computer requirements depend on the option you choose below.
 
 ### Choose how to run it
 
-All three options run the same pipeline.
+Both options run the same pipeline.
 
 
 | Option                                                             | Best for                                    | You need                                                                                                  |
 | -------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | [**A. Docker**](#option-a-docker) (recommended)                    | Your own computer (Windows, macOS or Linux) | Docker, 8 GB of RAM, about 20 GB of free disk space                                                       |
-| [**B. HPC cluster**](#option-b-hpc-cluster-apptainer--singularity) | Clusters that do not allow Docker           | Apptainer or Singularity, 8 GB of memory for the job                                                      |
-| [**C. Without Docker**](#option-c-without-docker)                  | Computers where you cannot install Docker   | QIIME 2 2024.10 (amplicon distribution), at least 4 GB of available memory, about 7 GB of free disk space |
+| [**B. Without Docker**](#option-b-without-docker)                  | Computers where you cannot install Docker   | QIIME 2 2024.10 (amplicon distribution), at least 4 GB of available memory, about 7 GB of free disk space |
 
-Options A and B download about 11 GB the first time, and QIIME 2 is included. Option C downloads 4.6 GB, and you install QIIME 2 yourself.
+Option A downloads about 11 GB the first time, and QIIME 2 is included. Option B downloads 4.6 GB, and you install QIIME 2 yourself.
 
 ### NMWI command
 
-The pipeline settings are the same in all three options. Only the start of the command and the file paths change:
+The pipeline settings are the same in both options. Only the start of the command and the file paths change:
 
-| Option | Command |
-|---|---|
-| **A. Docker** | `docker run … nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results` |
-| **B. HPC cluster** | `apptainer exec nmwi.sif nmwi -i fastq/sampleA.fastq.gz -o results` |
-| **C. Without Docker** | `bash pipeline/qiime_to_NMWI.sh -i fastq/sampleA.fastq.gz -o results -b silva_blocks` |
+
+| Option                | Command                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| **A. Docker**         | `docker run … nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results`                 |
+| **B. Without Docker** | `bash pipeline/qiime_to_NMWI.sh -i fastq/sampleA.fastq.gz -o results -b silva_blocks` |
 
 Each command reads one FASTQ file and writes that sample's NMWI score to the output folder. The `…` stands for the Docker settings, explained in [Option A](#option-a-docker).
 
 **Settings:**
 
-| Setting | Meaning |
-|---|---|
-| `-i FILE` | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads. |
+
+| Setting     | Meaning                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                    |
 | `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
-| `-b FOLDER` | Folder with the SILVA classifier blocks. Only needed in [Option C](#option-c-without-docker); Docker and Apptainer already include them. |
-| `-h` | Show the help and exit. |
-| `-v` | Show the pipeline version and exit. |
+| `-b FOLDER` | Folder with the SILVA classifier blocks. Only needed in [Option B](#option-b-without-docker); the Docker image already includes them.                                                                                       |
+| `-h`        | Show the help and exit.                                                                                                                                                                                                        |
+| `-v`        | Show the pipeline version and exit.                                                                                                                                                                                            |
 
 ### Option A: Docker
 
@@ -333,10 +334,11 @@ You don't have to create `results/`: nmwi creates the output folder if it does n
 
 Run these from the project folder (`my_project`). **Why `/data`?** Docker can't see your computer's folders unless you share them. The commands below share your project folder, and inside Docker it is called `/data`. You don't need to create a `/data` folder.
 
-| On your computer | In the command |
-|---|---|
+
+| On your computer                    | In the command                 |
+| ------------------------------------- | -------------------------------- |
 | `my_project/fastq/sampleA.fastq.gz` | `/data/fastq/sampleA.fastq.gz` |
-| `my_project/results` | `/data/results` |
+| `my_project/results`                | `/data/results`                |
 
 Change only the file name, and keep `/data/` at the start.
 
@@ -403,20 +405,7 @@ Each sample folder contains:
 | `<sample>_genus.tsv`, `<sample>_genus_clean.tsv` | Genus-level counts before and after taxonomy cleaning                                                                                     |
 | `1_…` to `7_….qza`                             | QIIME 2 intermediate files (`4_…_stats_single.qza` holds the DADA2 read counts); open them at [view.qiime2.org](https://view.qiime2.org) |
 
-### Option B: HPC cluster (Apptainer / Singularity)
-
-Many clusters do not allow Docker but provide Apptainer, which can run the same image. Apptainer shares your folders automatically, so use normal paths (no `/data/`):
-
-```bash
-apptainer pull nmwi.sif docker://ghcr.io/mabarrera12/nmwi:dev     # once
-apptainer exec nmwi.sif nmwi -i fastq/sampleA.fastq.gz -o results
-```
-
-- Request at least 8 GB of memory for the job.
-
-The output files are explained in [Read the results](#step-5-read-the-results).
-
-### Option C: Without Docker
+### Option B: Without Docker
 
 You need **QIIME 2 2024.10 (amplicon distribution)**; other versions will not work. If you don't have it, install it with conda from the [QIIME 2 website](https://library.rachis.org/install/qiime2), selecting version 2024.10. On Windows, use WSL2.
 
@@ -438,6 +427,7 @@ Then, within the activated QIIME 2 environment:
 ```bash
 bash pipeline/qiime_to_NMWI.sh -i sample.fastq.gz -o results -b silva_blocks
 ```
+
 Or for multiple samples:
 
 ```bash
