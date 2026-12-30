@@ -264,6 +264,28 @@ All three options run the same pipeline.
 
 Options A and B download about 11 GB the first time, and QIIME 2 is included. Option C downloads 4.6 GB, and you install QIIME 2 yourself.
 
+### NMWI command
+
+The pipeline settings are the same in all three options. Only the start of the command and the file paths change:
+
+| Option | Command |
+|---|---|
+| **A. Docker** | `docker run … nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results` |
+| **B. HPC cluster** | `apptainer exec nmwi.sif nmwi -i fastq/sampleA.fastq.gz -o results` |
+| **C. Without Docker** | `bash pipeline/qiime_to_NMWI.sh -i fastq/sampleA.fastq.gz -o results -b silva_blocks` |
+
+Each command reads one FASTQ file and writes that sample's NMWI score to the output folder. The `…` stands for the Docker settings, explained in [Option A](#option-a-docker).
+
+**Settings:**
+
+| Setting | Meaning |
+|---|---|
+| `-i FILE` | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads. |
+| `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
+| `-b FOLDER` | Folder with the SILVA classifier blocks. Only needed in [Option C](#option-c-without-docker); Docker and Apptainer already include them. |
+| `-h` | Show the help and exit. |
+| `-v` | Show the pipeline version and exit. |
+
 ### Option A: Docker
 
 #### Step 1. Install Docker
@@ -309,7 +331,14 @@ You don't have to create `results/`: nmwi creates the output folder if it does n
 
 #### Step 4. Run the NMWI
 
-Run these from the project folder (`my_project`).
+Run these from the project folder (`my_project`). **Why `/data`?** Docker can't see your computer's folders unless you share them. The commands below share your project folder, and inside Docker it is called `/data`. You don't need to create a `/data` folder.
+
+| On your computer | In the command |
+|---|---|
+| `my_project/fastq/sampleA.fastq.gz` | `/data/fastq/sampleA.fastq.gz` |
+| `my_project/results` | `/data/results` |
+
+Change only the file name, and keep `/data/` at the start.
 
 **macOS / Linux:**
 
@@ -331,24 +360,11 @@ docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) -v "$PWD":/data ghcr
 docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
 ```
 
-##### Command explanation
+##### Docker settings
 
-`nmwi -i … -o …` runs the NMWI pipeline: it reads one FASTQ file and writes that sample's NMWI score to the output folder. Everything before `nmwi` only tells Docker how to start the pipeline and is the same for every run.
+Everything before `nmwi` only tells Docker how to start the pipeline and is the same for every run. The settings after `nmwi` are explained in [NMWI command](#nmwi-command).
 
-**nmwi options:**
-
-
-| Option      | Meaning                                                                                                                                                                                                                              |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                          |
-| `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o /data/results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
-| `-b FOLDER` | Folder with the SILVA classifier blocks. **Not needed with Docker**, because the blocks are inside the image. Use it only when running without Docker (see [Option C](#option-c-without-docker)).                                    |
-| `-h`        | Show the help and exit.                                                                                                                                                                                                              |
-| `-v`        | Show the pipeline version and exit.                                                                                                                                                                                                  |
-
-**Docker settings**:
-
-- `-v "$PWD":/data` shares your project folder with the pipeline, where it is called `/data`. The pipeline can't see anything else on your computer, so every path you give `nmwi` must start with `/data/`. For example, `~/my_project/fastq/sampleA.fastq.gz` becomes `/data/fastq/sampleA.fastq.gz`.
+- `-v "$PWD":/data` shares the folder you are in (`$PWD`) with Docker, under the name `/data`. This is why you must run the command from `my_project`.
 - `--rm` deletes the container after the run. Your results are kept, because they are written to your own folder.
 - `-u $(id -u):$(id -g)` (**macOS / Linux**) makes you the owner of the result files, so you can edit or delete them. Not needed on Windows.
 - `--platform linux/amd64` (**Apple Silicon Macs only**) runs the Intel/AMD version of the image.
@@ -430,7 +446,7 @@ for f in fastq/*.fastq.gz; do
 done
 ```
 
-Here `-b silva_blocks` tells the script where the blocks are. The other options are the same as above.
+Here `-b silva_blocks` tells the script where the blocks are. The other settings are explained in [NMWI command](#nmwi-command).
 
 The output files are explained in [Read the results](#step-5-read-the-results).
 
