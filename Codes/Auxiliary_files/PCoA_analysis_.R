@@ -113,7 +113,7 @@ print(fig_Disease)
 
 
 # Load controls and extract abundances
-dat <- read.delim("Data/output/training_set.tsv", check.names = FALSE)
+dat <- read.delim("Data/Output/training_set.tsv", check.names = FALSE)
 dat <- subset(dat, Category == "control")
 taxa <- dat[, grepl("^d__", names(dat)), drop = FALSE]
 meta <- data.frame(

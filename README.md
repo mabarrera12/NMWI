@@ -109,6 +109,7 @@ NMWI/
 │   ├── classify_blocks.py
 │   ├── clean_genus_table.py
 │   ├── convert_classifier_to_blocks.py
+│   ├── download_blocks.sh
 │   ├── NMWI_coefficients.csv
 │   ├── NMWI_pipeline_workflow.png
 │   └── blocks.sha256
