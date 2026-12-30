@@ -1,4 +1,4 @@
-# ****A Nasal Microbiome Wellness Index for Health-Referenced Scoring Across Heterogeneous 16S rRNA Gene Amplicon Datasets****
+# A Nasal Microbiome Wellness Index for Health-Referenced Scoring Across Heterogeneous 16S rRNA Gene Amplicon Datasets
 
 **Barrera-Suarez, M.A., et al. — manuscript under review**
 
@@ -10,12 +10,12 @@ The NMWI was developed from multi-study 16S rRNA gene amplicon data using **L1-r
 - **NMWI < 0:** more non-healthy-like microbiome configuration
 - **|NMWI|:** strength of the model prediction
 
-A score of zero is the model-derived decision boundary and should not be interpreted as a universal biological or clinical cutoff.
+A score of zero is the model-derived decision boundary and should not be interpreted as a universal biological or clinical cutoff. For research use only; not for diagnosis.
 
-> **Repository scope:** this repository contains curated metadata, processed taxonomic feature tables, derived analysis outputs, model-analysis code, and notebooks used to reproduce the NMWI manuscript analyses and figures.
+> **Repository scope:** this repository contains curated metadata, processed taxonomic feature tables, derived analysis outputs, model-analysis code, and notebooks used to reproduce the NMWI manuscript analyses and figures. It also includes a pipeline to score new samples from FASTQ files.
 >
 > - **Want to reproduce the manuscript analyses and figures?** See [Part 1: Reproduce the study](#part-1-reproduce-the-study).
-> - **Want to score your own samples?** See [Part 2: Score your own samples](#part-2-score-your-own-samples). A ready-to-use Docker image takes one 16S rRNA FASTQ file and returns its NMWI score.
+> - **Want to score your own samples?** See [Part 2: Score your own samples](#part-2-score-your-own-samples).
 
 ---
 
@@ -110,7 +110,13 @@ NMWI/
 │   ├── clean_genus_table.py
 │   ├── convert_classifier_to_blocks.py
 │   ├── NMWI_coefficients.csv
+│   ├── NMWI_pipeline_workflow.png
 │   └── blocks.sha256
+│
+├── example/
+│   ├── ERR10221163_1.fastq.gz
+│   ├── SRR7234798_1.fastq.gz
+│   └── SRR29054514_1.fastq.gz
 │
 ├── .github/workflows/docker.yml
 ├── .dockerignore
@@ -142,41 +148,19 @@ openpyxl: 3.1.5
 jupyter: 1.1.1
 ```
 
-The R analyses are in two scripts in `Codes/Auxiliary_files/`.
-
-The PCoA/PERMANOVA analysis for Figure 1g (`PCoA_analysis_.R`) uses:
+The R analyses are in two scripts in `Codes/Auxiliary_files/` and use:
 
 ```text
 vegan: 2.7-1
 ade4: 1.7-23
 ggplot2: 3.5.2
-```
-
-The covariate-adjusted regression models and the HVR/study sensitivity analysis (`Supplementary_R_codes.R`) use:
-
-```text
 lme4: 1.1-37
 lmerTest
 dplyr
 broom
 ```
 
-The R packages can be installed with:
-
-```r
-install.packages("remotes")
-
-# PCoA_analysis_.R
-remotes::install_version("vegan", version = "2.7-1")
-remotes::install_version("ade4", version = "1.7-23")
-remotes::install_version("ggplot2", version = "3.5.2")
-
-# Supplementary_R_codes.R
-remotes::install_version("lme4", version = "1.1-37")
-install.packages(c("lmerTest", "dplyr", "broom"))
-```
-
-### Set up the environment
+### How to reproduce the notebooks
 
 #### 1. Clone the repository
 
@@ -200,8 +184,6 @@ Start Jupyter with:
 jupyter notebook
 ```
 
-The manuscript notebooks contain setup code that finds the repository root (the folder containing environment.yml), whatever the folder is named, and sets it as the working directory.
-
 ### Run the notebooks
 
 Run the manuscript notebooks in:
@@ -210,17 +192,13 @@ Run the manuscript notebooks in:
 Codes/Manuscript-Figures/
 ```
 
-Each notebook reproduces the corresponding manuscript figure or table and calls the required auxiliary code when needed. Computationally intensive analyses, including nested LOSO and repeated 10×10 cross-validation, have already been run. Their outputs are stored in:
+Each notebook reproduces the corresponding manuscript figure or table and calls the required auxiliary code when needed. This environment is only for the notebooks. To score FASTQ files, see [Part 2](#part-2-score-your-own-samples). Computationally intensive analyses, including nested LOSO and repeated 10×10 cross-validation, have already been run. Their outputs are stored in:
 
 ```text
 Data/Output/
 ```
 
-To reduce runtime, the notebooks read these precomputed CSV/TSV files rather than rerunning the analyses. The notebooks indicate which auxiliary scripts generated the corresponding outputs. Users who wish to reproduce the intensive analyses from scratch can run the scripts in:
-
-```text
-Codes/Auxiliary_files/
-```
+To reduce runtime, the notebooks read these precomputed CSV/TSV files rather than rerunning the analyses.
 
 ### Data and outputs
 
@@ -233,7 +211,7 @@ Codes/Auxiliary_files/
 
 Derived results read by the manuscript notebooks. Each file is written by the script or notebook named below.
 
-- `NMWI_coefficients_v1.0.csv` — the complete, canonical NMWI model: intercept and all 184 feature coefficients, including zero-weight features. Written only by `Codes/Manuscript-Figures/Figure2.ipynb`; no other notebook or script modifies it.
+- `NMWI_coefficients_v1.0.csv` — the complete, canonical NMWI model: intercept and all 184 feature coefficients, including zero-weight features. Written by `Codes/Manuscript-Figures/Figure2.ipynb`.
 - `NMWI_sample_scores.csv` — NMWI score and sample metadata (disease, sex, age, sampling location, 16S region) for the 1,654 development samples. Written by `Figure2.ipynb`.
 - `Table_S7.csv` — Supplementary Table S7: the model coefficients with their taxonomy. Written by `make_Table_S7.py` from `NMWI_coefficients_v1.0.csv`.
 - `training_set.tsv` — relative abundances of the 184 features with study- and sample-level metadata for the 1,654 development samples. Written by `Generate_data_index.py`.
@@ -243,8 +221,7 @@ Derived results read by the manuscript notebooks. Each file is written by the sc
 
 ### Reproducibility notes
 
-- Run notebooks **top to bottom in a fresh kernel**.
-- Run scripts from the repository root unless the script explicitly identifies the project root itself.
+- Run notebooks **top to bottom in a fresh kernel** from the repository root (`NMWI/`).
 
 ---
 
@@ -260,26 +237,35 @@ The `pipeline/` folder contains a workflow that takes **one 16S rRNA FASTQ file*
 4. Collapse to genus level and taxonomy cleaning (the same cleaning as the training code)
 5. Relative abundance over the 184 NMWI features, then the score from `NMWI_coefficients.csv`
 
-The classifier is stored in 15 blocks that are loaded one at a time. This gives results identical to `qiime feature-classifier classify-sklearn` but needs about 1 GB of memory for taxonomy instead of about 20 GB.
+**Notes:** 
+- The classifier is stored in 15 blocks that are loaded one at a time. This gives results identical to `qiime feature-classifier classify-sklearn` but needs about 1 GB of memory for taxonomy instead of about 20 GB.
+- Samples are processed one at a time here, while in the manuscript DADA2 was run per BioProject. Scores can therefore differ slightly from those in `Data/Output/NMWI_sample_scores.csv`.
+- The pipeline does not overwrite results. To rerun a sample, choose another `-o` folder or delete the old one.
 
-The easiest way to run it is the **Docker image**, which already contains QIIME 2, the classifier and the model.
+There are three ways to run it: with **Docker** (our recommendation), on an **HPC cluster**, or **without Docker**. See [Choose how to run it](#choose-how-to-run-it).
 
 ### Requirements
 
 **Input:** one FASTQ file per sample (`.fastq` or `.fastq.gz`): single-end reads, or the forward reads (`_1`) of paired-end data. Reverse reads (`_2`) are not used.
 
-**You need:**
+The computer requirements depend on the option you choose below.
 
-- A 64-bit computer (Windows, macOS or Linux)
-- At least 8 GB of RAM. The pipeline warns if less than 4 GB is free when it starts.
-- About 20 GB of free disk space
-- Internet access for the first download (about 11 GB)
+### Choose how to run it
 
-Each sample takes about 3–5 minutes (longer on Apple Silicon Macs).
+All three options run the same pipeline.
 
-For **HPC Cluster**: follow the steps outlined [below](#running-on-an-hpc-cluster-apptainer--singularity).
 
-### Step 1. Install Docker
+| Option                                                             | Best for                                    | You need                                                                                                  |
+| -------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [**A. Docker**](#option-a-docker) (recommended)                    | Your own computer (Windows, macOS or Linux) | Docker, 8 GB of RAM, about 20 GB of free disk space                                                       |
+| [**B. HPC cluster**](#option-b-hpc-cluster-apptainer--singularity) | Clusters that do not allow Docker           | Apptainer or Singularity, 8 GB of memory for the job                                                      |
+| [**C. Without Docker**](#option-c-without-docker)                  | Computers where you cannot install Docker   | QIIME 2 2024.10 (amplicon distribution), at least 4 GB of available memory, about 7 GB of free disk space |
+
+Options A and B download about 11 GB the first time, and QIIME 2 is included. Option C downloads 4.6 GB, and you install QIIME 2 yourself.
+
+### Option A: Docker
+
+#### Step 1. Install Docker
 
 - **Windows or macOS:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it, and wait until it says Docker is running. In Docker Desktop, go to **Settings → Resources** and set **Memory** to at least 8 GB, or as close as your computer allows. On Windows, accept the WSL 2 installation if it is offered.
 - **Linux:** install [Docker Engine](https://docs.docker.com/engine/install/). To run Docker without `sudo`, follow the [post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/).
@@ -290,21 +276,21 @@ Check that Docker works:
 docker run --rm hello-world
 ```
 
-### Step 2. Download the NMWI image
+#### Step 2. Download the NMWI image
 
 ```bash
 docker pull ghcr.io/mabarrera12/nmwi:dev
 ```
 
-**Mac with Apple Silicon (M-series):** the image is built for Intel/AMD processors, because QIIME 2 2024.10 is not available for ARM. Plain `docker pull` therefore fails with `no matching manifest for linux/arm64`. Add `--platform linux/amd64` to both `docker pull` and `docker run`:
+**Mac with Apple Silicon (M-series):** the image is built for Intel/AMD processors, because QIIME 2 2024.10 is not available for ARM. Add `--platform linux/amd64` to both `docker pull` and `docker run`:
 
 ```bash
 docker pull --platform linux/amd64 ghcr.io/mabarrera12/nmwi:dev
 ```
 
-Docker then runs the image through emulation. This works but is slower. If your Docker Desktop has the option **Use Rosetta for x86_64/amd64 emulation on Apple Silicon** (under **Settings → General**), turning it on makes it faster.
+Docker then runs the image through emulation. If your Docker Desktop has the option **Use Rosetta for x86_64/amd64 emulation on Apple Silicon** (under **Settings → General**), turning it on makes it faster.
 
-### Step 3. Organize your files
+#### Step 3. Organize your files
 
 Docker only sees the folder you share with it (see `-v` below), so keep your FASTQ files and results together in one project folder. For example:
 
@@ -320,7 +306,7 @@ my_project/
 
 You don't have to create `results/`: nmwi creates the output folder if it does not exist, plus one subfolder per sample. The sample name is the file name without `.fastq` or `.fastq.gz`; for example, `SRR14705857_1.fastq.gz` becomes `SRR14705857_1`.
 
-### Step 4. Run the NMWI
+#### Step 4. Run the NMWI
 
 Run these from the project folder (`my_project`).
 
@@ -331,7 +317,7 @@ docker run --rm -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:de
   nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
 ```
 
-**Mac with Apple Silicon:** the same, with `--platform linux/amd64`:
+**Mac with Apple Silicon:** the same, with `--platform linux/amd64` right after `docker run --rm`:
 
 ```bash
 docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) -v "$PWD":/data ghcr.io/mabarrera12/nmwi:dev \
@@ -344,9 +330,7 @@ docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) -v "$PWD":/data ghcr
 docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/fastq/sampleA.fastq.gz -o /data/results
 ```
 
-> **Tip:** the `\` at the end of a line means "the command continues on the next line". If your terminal shows `>` and waits, the command is incomplete. Press **Ctrl+C** and paste the whole command again, or write it on one line without the `\`.
-
-#### Command explanation
+##### Command explanation
 
 `nmwi -i … -o …` runs the NMWI pipeline: it reads one FASTQ file and writes that sample's NMWI score to the output folder. Everything before `nmwi` only tells Docker how to start the pipeline and is the same for every run.
 
@@ -357,19 +341,17 @@ docker run --rm -v "${PWD}:/data" ghcr.io/mabarrera12/nmwi:dev nmwi -i /data/fas
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-i FILE`   | **Required.** The input FASTQ file (`.fastq` or `.fastq.gz`): single-end reads or the forward (`_1`) reads.                                                                                                                          |
 | `-o FOLDER` | Output folder. It is created if it does not exist, including any folders inside it (for example `-o /data/results/batch1`). Each sample gets its own subfolder, `FOLDER/<sample>/`. Default: the current folder (`/data` in Docker). |
-| `-b FOLDER` | Folder with the SILVA classifier blocks. **Not needed with Docker**, because the blocks are inside the image. Use it only when running without Docker (see below).                                                                   |
+| `-b FOLDER` | Folder with the SILVA classifier blocks. **Not needed with Docker**, because the blocks are inside the image. Use it only when running without Docker (see [Option C](#option-c-without-docker)).                                    |
 | `-h`        | Show the help and exit.                                                                                                                                                                                                              |
 | `-v`        | Show the pipeline version and exit.                                                                                                                                                                                                  |
 
-**Docker settings** (copy them as shown)
+**Docker settings**:
 
 - `-v "$PWD":/data` shares your project folder with the pipeline, where it is called `/data`. The pipeline can't see anything else on your computer, so every path you give `nmwi` must start with `/data/`. For example, `~/my_project/fastq/sampleA.fastq.gz` becomes `/data/fastq/sampleA.fastq.gz`.
 - `--rm` deletes the container after the run. Your results are kept, because they are written to your own folder.
 - `-u $(id -u):$(id -g)` (**macOS / Linux**) makes you the owner of the result files, so you can edit or delete them. Not needed on Windows.
 - `--platform linux/amd64` (**Apple Silicon Macs only**) runs the Intel/AMD version of the image.
 - `ghcr.io/mabarrera12/nmwi:dev` is the NMWI image and its version tag (`dev`).
-
-Note that `-v` means different things in the two places: before the image name it is Docker's "share a folder" option; after `nmwi` it shows the NMWI version.
 
 Show the help with:
 
@@ -379,7 +361,7 @@ docker run --rm ghcr.io/mabarrera12/nmwi:dev nmwi -h
 
 (add `--platform linux/amd64` on Apple Silicon).
 
-#### Several samples (macOS / Linux)
+##### For several samples (macOS / Linux)
 
 ```bash
 for f in fastq/*.fastq.gz; do
@@ -388,9 +370,9 @@ for f in fastq/*.fastq.gz; do
 done
 ```
 
-`$f` takes each file name in turn (for example `fastq/sampleA.fastq.gz`), so `/data/$f` is its path inside the container. For paired-end data, loop over the forward files only: `fastq/*_1.fastq.gz`. On Apple Silicon, add `--platform linux/amd64`.
+`$f` takes each file name in turn (for example `fastq/sampleA.fastq.gz`), so `/data/$f` is its path inside the container. For paired-end data, loop over the forward files only: `fastq/*_1.fastq.gz`.  On Apple Silicon, add `--platform linux/amd64` right after `docker run --rm`.
 
-### Step 5. Read the results
+#### Step 5. Read the results
 
 At the end, nmwi prints the score and `Done. Results in: /data/results/<sample>`. That is the container's name for `my_project/results/<sample>` on your computer.
 
@@ -404,19 +386,7 @@ Each sample folder contains:
 | `<sample>_genus.tsv`, `<sample>_genus_clean.tsv` | Genus-level counts before and after taxonomy cleaning                                                                                     |
 | `1_…` to `7_….qza`                             | QIIME 2 intermediate files (`4_…_stats_single.qza` holds the DADA2 read counts); open them at [view.qiime2.org](https://view.qiime2.org) |
 
-Example score file:
-
-```text
-sample	NMWI_score
-SRR14705857_1	-0.97641133728803042
-```
-
-Notes:
-
-- The pipeline will not overwrite results. If `results/<sample>/` already has a score, choose another `-o` folder or delete the old one.
-- Samples are processed one at a time. In the manuscript, DADA2 was run per BioProject, so a score computed here can differ slightly from the score of the same sample in `Data/Output/NMWI_sample_scores.csv` (in our tests, by less than 0.01).
-
-### Running on an HPC cluster (Apptainer / Singularity)
+### Option B: HPC cluster (Apptainer / Singularity)
 
 Many clusters do not allow Docker but provide Apptainer, which can run the same image. Apptainer shares your folders automatically, so use normal paths (no `/data/`):
 
@@ -426,12 +396,14 @@ apptainer exec nmwi.sif nmwi -i fastq/sampleA.fastq.gz -o results
 ```
 
 - Request at least 8 GB of memory for the job.
-- If `/tmp` on the compute node is small, set `TMPDIR` to a larger folder first, for example `export TMPDIR=$PWD/tmp && mkdir -p $TMPDIR`.
-- If your data are on a file system that is not shared automatically, add `--bind /path/to/data` after `exec`.
 
-### Running without Docker
+The output files are explained in [Read the results](#step-5-read-the-results).
 
-If QIIME 2 2024.10 (amplicon distribution) is already installed, you can run the script directly. First download the 19 files (15 classifier blocks plus 4 support files) from [release v1.0](https://github.com/mabarrera12/NMWI/releases/tag/v1.0) and check them:
+### Option C: Without Docker
+
+You need **QIIME 2 2024.10 (amplicon distribution)**; other versions will not work. If you don't have it, install it with conda from the [QIIME 2 website](https://library.rachis.org/install/qiime2), selecting version 2024.10. On Windows, use WSL2.
+
+Then download the 19 classifier files (15 blocks plus 4 support files) from [release v1.0](https://github.com/mabarrera12/NMWI/releases/tag/v1.0) and check them:
 
 ```bash
 git clone https://github.com/mabarrera12/NMWI.git
@@ -444,13 +416,33 @@ sha256sum -c ../pipeline/blocks.sha256
 cd ..
 ```
 
-Then, with the QIIME 2 environment activated:
+Then, within the activated QIIME 2 environment:
 
 ```bash
 bash pipeline/qiime_to_NMWI.sh -i sample.fastq.gz -o results -b silva_blocks
 ```
+Or for multiple samples:
+
+```bash
+for f in fastq/*.fastq.gz; do
+  bash pipeline/qiime_to_NMWI.sh -i "$f" -o results -b silva_blocks
+done
+```
 
 Here `-b silva_blocks` tells the script where the blocks are. The other options are the same as above.
+
+The output files are explained in [Read the results](#step-5-read-the-results).
+
+### Compare with example samples
+
+To check that everything works, download the files from [`example/`](example/) and run them with the option you chose above. You should get these scores (rounded to four decimals):
+
+
+| File                     | Group                        | Expected NMWI score |
+| -------------------------- | ------------------------------ | --------------------- |
+| `ERR10221163_1.fastq.gz` | Chronic rhinosinusitis (CRS) | -2.3458             |
+| `SRR29054514_1.fastq.gz` | Cystic fibrosis (CF)         | -3.1731             |
+| `SRR7234798_1.fastq.gz`  | Healthy                      | 2.1277              |
 
 ## Citation
 

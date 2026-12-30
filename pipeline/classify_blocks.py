@@ -80,7 +80,9 @@ def main():
                                 confidence=0.7, read_orientation="auto")
 
     Artifact.import_data("FeatureData[Taxonomy]", taxonomy).save(args.out)
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
+    # ru_maxrss is in bytes on macOS and in kilobytes on Linux
+    unit = 1024 ** 3 if sys.platform == "darwin" else 1024 ** 2
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / unit
     print(f"Saved {args.out} ({len(taxonomy)} sequences, peak RAM {peak:.2f} GB)")
 
 

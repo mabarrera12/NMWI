@@ -64,7 +64,7 @@ shift $((OPTIND - 1))
 # -----------------------------------------------------------------------------
 # Files
 [ -f "$FASTQ" ]      || die "FASTQ not found: $FASTQ"
-[ -f "$BLOCKS/blocks.json" ] || die "classifier blocks not found: $BLOCKS (use -b)"
+[ -f "$BLOCKS/blocks.json" ] || die "classifier blocks not found: $BLOCKS (run nmwi-download-db or pipeline/download_blocks.sh, or use -b)"
 [ -f "$CLASSIFY" ]   || die "classify_blocks.py not found: $CLASSIFY"
 [ -f "$NMWI_COEF" ]  || die "coefficients not found: $NMWI_COEF"
 [ -f "$CLEAN" ]      || die "clean_genus_table.py not found: $CLEAN"
