@@ -447,7 +447,7 @@ From the `NMWI_tool` folder, activate QIIME 2 (use the name of your environment)
 conda activate qiime2-amplicon-2024.10 # or the name of your environment
 ```
 
-The run one sample: 
+Then run one sample: 
 
 ```bash
 bash pipeline/qiime_to_NMWI.sh \
