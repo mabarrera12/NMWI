@@ -93,7 +93,7 @@ def main():
         sys.exit(f"ERROR: no '#OTU ID' header in {infile}")
 
     with open(outfile, "w") as out:
-        out.write("# Cleaned with simplify_taxonomy (NMWI)\n")
+        out.write("# Taxonomy\n")
         out.write(header + "\n")
         for name, value in counts.items():
             if name in OTU_IDS_TO_EXCLUDE:

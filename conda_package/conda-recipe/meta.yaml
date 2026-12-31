@@ -1,0 +1,98 @@
+# Conda package: NMWI scripts + classifier blocks + 3 examples + QIIME 2 2024.10
+# How to build it: see INSTRUCTIONS.md
+{% set version = "0.1.0" %}   # keep equal to VERSION in pipeline/qiime_to_NMWI.sh
+{% set release = "https://github.com/mabarrera12/NMWI/releases/download/v1.0" %}
+
+package:
+  name: nmwi
+  version: {{ version }}
+
+source:
+  - path: ../pipeline
+    folder: pipeline
+  - path: ../example
+    folder: example
+  - path: ../LICENSE
+  # SILVA classifier blocks, downloaded from the GitHub release and checked
+  - url: {{ release }}/blocks.json
+    sha256: c88ff991e76dcdd3df6b3b3e6103746631a8e1cc19be3c0fbd8858cdb56b20ea
+    folder: silva_blocks
+  - url: {{ release }}/classes.npy
+    sha256: 89964e05eae6fd16197b9ddf984938bb1c71407c56963c3a02ebff930960706f
+    folder: silva_blocks
+  - url: {{ release }}/class_log_prior.npy
+    sha256: 02690cf0447293e1220142e7e6c1a0d5dd588fda78d7289e03f9b912a537ebd7
+    folder: silva_blocks
+  - url: {{ release }}/feat_ext.joblib
+    sha256: c2aab20a1bb2e965a227d873fde8104c970d8d7e35c34bb6a96bcb94e91189d9
+    folder: silva_blocks
+  - url: {{ release }}/block_0000.npy
+    sha256: 8712fd24e98a271006a2b9b9fe490d4c8001442f2f76b2e7c2c9df16bab89b97
+    folder: silva_blocks
+  - url: {{ release }}/block_0001.npy
+    sha256: b1e28eb3f3cdc47b542af4da83482f5aaec3895feb95427efffdd2ca1b8f85a7
+    folder: silva_blocks
+  - url: {{ release }}/block_0002.npy
+    sha256: fe636c7533b86b61f563ca246e974e3e98c4c29c9a0e97cacef704bc4b399c1a
+    folder: silva_blocks
+  - url: {{ release }}/block_0003.npy
+    sha256: 365fd401e9479c70fdb31e99b3d43ced05d1ae2e80ecc3d47912c3a55f2bcf2e
+    folder: silva_blocks
+  - url: {{ release }}/block_0004.npy
+    sha256: 0d6a8acf1337b6486f26f68c6333e6c55773f8738bc8d4a7dcc2d48e213f6ba1
+    folder: silva_blocks
+  - url: {{ release }}/block_0005.npy
+    sha256: 6e0749d85970cc89162329ca4e242931716718cd1f2ecc584afeafe5a5dbe1a4
+    folder: silva_blocks
+  - url: {{ release }}/block_0006.npy
+    sha256: f03b44d664a538f8a302f058ff0e42ed560458fed0bdf89963ce896bed3c1664
+    folder: silva_blocks
+  - url: {{ release }}/block_0007.npy
+    sha256: be17b8d91f4735c2ca8ccf86d89d833dc35e0eaf1d0beb9c877ddef9b3ba6832
+    folder: silva_blocks
+  - url: {{ release }}/block_0008.npy
+    sha256: 2a8848403feeff2d9fd85fe4b8a6cf840621e697ae027abbf28ee6854d3d56f1
+    folder: silva_blocks
+  - url: {{ release }}/block_0009.npy
+    sha256: 9c1482d715f04fa0d878ca718f8febd9aa0f710589a3ac587ba0a142acb2dc84
+    folder: silva_blocks
+  - url: {{ release }}/block_0010.npy
+    sha256: 32a796d34e5697e32743a81127b07f018bf999bc8774554d4aebba4614ad21b0
+    folder: silva_blocks
+  - url: {{ release }}/block_0011.npy
+    sha256: 734eeccaf1cc128a7ec6b5e203c8550df10200c8d932bfe26e7ff6944d2a177d
+    folder: silva_blocks
+  - url: {{ release }}/block_0012.npy
+    sha256: 6cd9488cfae9e5cc76c6bc1556ec1eaaa7428e9b5f7f168efeff27407d43206a
+    folder: silva_blocks
+  - url: {{ release }}/block_0013.npy
+    sha256: 1b41502160ea6e8e9531a6b7c195649743242033f5a4a1db795ff4fc16ef647c
+    folder: silva_blocks
+  - url: {{ release }}/block_0014.npy
+    sha256: 1cb668414c9d8239bd3ae0acb0e65efe0f9a1bb2d956677d5f2cab52af38075a
+    folder: silva_blocks
+
+build:
+  number: 0          # add 1 every time you change something and rebuild
+  noarch: generic
+  detect_binary_files_with_prefix: false
+
+requirements:
+  run:
+    - qiime2-amplicon 2024.10.*
+
+# conda build installs the package with QIIME 2 and runs these commands
+test:
+  commands:
+    - nmwi -v | grep -F "{{ version }}"
+    - nmwi -i "$PREFIX/share/nmwi/example/ERR10221163_1.fastq.gz" -o test_results
+    - awk 'NR==2 {s = sprintf("%.4f", $2); print "NMWI score:", s; exit (s != "-2.3458")}' test_results/ERR10221163_1/ERR10221163_1_NMWI_score.tsv
+
+about:
+  home: https://github.com/mabarrera12/NMWI
+  license: MIT
+  license_file: LICENSE
+  summary: Nasal Microbiome Wellness Index from a 16S rRNA gene FASTQ file
+  description: |
+    Includes QIIME 2 2024.10 (as a dependency) and a taxonomic classifier
+    trained on the SILVA 138 database (https://www.arb-silva.de).

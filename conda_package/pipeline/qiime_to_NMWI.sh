@@ -18,7 +18,8 @@ Usage: nmwi.sh -i FASTQ [-o OUTPUT_DIR] [-b BLOCKS_DIR]
 
   -i  input reads, single-end or forward (.fastq or .fastq.gz)  [required]
   -o  output folder                         [default: current folder]
-  -b  SILVA classifier blocks (folder)     [default: silva_blocks next to this script]
+  -b  SILVA classifier blocks (folder)      [default: silva_blocks next to this script;
+                                             downloaded on the first run (4.6 GB)]
   -h  show this help
   -v  show the version
 HELP
@@ -33,7 +34,9 @@ abs_path() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 # -----------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NMWI_COEF="$SCRIPT_DIR/NMWI_coefficients.csv"
-BLOCKS="$SCRIPT_DIR/silva_blocks"
+DEFAULT_BLOCKS="$SCRIPT_DIR/silva_blocks"
+BLOCKS="$DEFAULT_BLOCKS"
+DOWNLOAD="$SCRIPT_DIR/download_blocks.sh"
 CLASSIFY="$SCRIPT_DIR/classify_blocks.py"
 CLEAN="$SCRIPT_DIR/clean_genus_table.py"
 
@@ -64,7 +67,6 @@ shift $((OPTIND - 1))
 # -----------------------------------------------------------------------------
 # Files
 [ -f "$FASTQ" ]      || die "FASTQ not found: $FASTQ"
-[ -f "$BLOCKS/blocks.json" ] || die "classifier blocks not found: $BLOCKS (run nmwi-download-db or pipeline/download_blocks.sh, or use -b)"
 [ -f "$CLASSIFY" ]   || die "classify_blocks.py not found: $CLASSIFY"
 [ -f "$NMWI_COEF" ]  || die "coefficients not found: $NMWI_COEF"
 [ -f "$CLEAN" ]      || die "clean_genus_table.py not found: $CLEAN"
@@ -145,7 +147,36 @@ SAMPLE=$(basename "$SAMPLE" .fastq)
 SAMPLE_DIR="$OUT_DIR/$SAMPLE"
 SCORE_FILE="$SAMPLE_DIR/${SAMPLE}_NMWI_score.tsv"
 [ ! -e "$SCORE_FILE" ] || die "results already exist: $SCORE_FILE (choose another -o)"
+
+# Classifier blocks. Every file in the list must be there. If some are missing
+# from the default folder, download them (only the first time). A folder given
+# with -b is never changed.
+blocks_ok() {
+  local sums file
+  [ -f "$BLOCKS/blocks.json" ] || return 1
+  sums="$SCRIPT_DIR/blocks.sha256"
+  [ -f "$sums" ] || sums="$BLOCKS/blocks.sha256"   # its place in the Docker image
+  [ -f "$sums" ] || return 0
+  while read -r _ file; do
+    [ -z "$file" ] || [ -f "$BLOCKS/$file" ] || return 1
+  done < "$sums"
+}
+if ! blocks_ok; then
+  [ "$BLOCKS" = "$DEFAULT_BLOCKS" ] \
+    || die "classifier blocks missing or incomplete: $BLOCKS (download them there with: nmwi-download-db -o \"$BLOCKS\")"
+  [ -f "$DOWNLOAD" ] \
+    || die "classifier blocks missing or incomplete: $BLOCKS (download them, or use -b)"
+  echo "SILVA classifier not found. Downloading it (4.6 GB, only the first time)..."
+  bash "$DOWNLOAD" || die "the classifier could not be downloaded. Run the same command again to resume."
+  blocks_ok || die "classifier blocks still incomplete: $BLOCKS"
+fi
+
 mkdir -p "$SAMPLE_DIR"
+
+# Intermediate files go to a temporary folder, deleted at the end (also if a
+# step fails). Only the score and the features are saved in SAMPLE_DIR.
+WORK=$(mktemp -d "$TMP_PATH/nmwi.XXXXXX")
+trap 'rm -rf "$WORK"; rmdir "$SAMPLE_DIR" 2>/dev/null || true' EXIT
 
 # If any step fails, say which one
 STEP="setup"
@@ -156,59 +187,59 @@ step() { STEP="$1"; echo "$1..."; }
 # PART 6. QIIME 2 pipeline (same commands and settings as before)
 # -----------------------------------------------------------------------------
 step "Importing"
-printf "sample-id\tabsolute-filepath\n%s\t%s\n" "$SAMPLE" "$FASTQ" > "$SAMPLE_DIR/manifest.tsv"
+printf "sample-id\tabsolute-filepath\n%s\t%s\n" "$SAMPLE" "$FASTQ" > "$WORK/manifest.tsv"
 qiime tools import \
   --type 'SampleData[SequencesWithQuality]' \
-  --input-path "$SAMPLE_DIR/manifest.tsv" \
-  --output-path "$SAMPLE_DIR/1_${SAMPLE}_sequence_single.qza" \
+  --input-path "$WORK/manifest.tsv" \
+  --output-path "$WORK/1_${SAMPLE}_sequence_single.qza" \
   --input-format SingleEndFastqManifestPhred33V2
 
 step "Denoising"
 qiime dada2 denoise-single \
-  --i-demultiplexed-seqs "$SAMPLE_DIR/1_${SAMPLE}_sequence_single.qza" \
+  --i-demultiplexed-seqs "$WORK/1_${SAMPLE}_sequence_single.qza" \
   --p-trunc-len 0 \
   --p-trim-left 15 \
   --p-trunc-q 20 \
-  --o-table "$SAMPLE_DIR/2_${SAMPLE}_table_single.qza" \
-  --o-representative-sequences "$SAMPLE_DIR/3_${SAMPLE}_rep-seqs_single.qza" \
-  --o-denoising-stats "$SAMPLE_DIR/4_${SAMPLE}_stats_single.qza"
+  --o-table "$WORK/2_${SAMPLE}_table_single.qza" \
+  --o-representative-sequences "$WORK/3_${SAMPLE}_rep-seqs_single.qza" \
+  --o-denoising-stats "$WORK/4_${SAMPLE}_stats_single.qza"
 
 step "Assigning taxonomy"
 # Low-memory classifier: same model and same QIIME 2 code as
 # classify-sklearn, but loads the model one block at a time.
-rm -f "$SAMPLE_DIR/5_${SAMPLE}_taxonomy_single.qza"
+rm -f "$WORK/5_${SAMPLE}_taxonomy_single.qza"
 python "$CLASSIFY" \
   --blocks "$BLOCKS" \
-  --reads "$SAMPLE_DIR/3_${SAMPLE}_rep-seqs_single.qza" \
-  --out "$SAMPLE_DIR/5_${SAMPLE}_taxonomy_single.qza"
+  --reads "$WORK/3_${SAMPLE}_rep-seqs_single.qza" \
+  --out "$WORK/5_${SAMPLE}_taxonomy_single.qza"
 
 step "Filtering taxa"
 qiime taxa filter-table \
-  --i-table "$SAMPLE_DIR/2_${SAMPLE}_table_single.qza" \
-  --i-taxonomy "$SAMPLE_DIR/5_${SAMPLE}_taxonomy_single.qza" \
+  --i-table "$WORK/2_${SAMPLE}_table_single.qza" \
+  --i-taxonomy "$WORK/5_${SAMPLE}_taxonomy_single.qza" \
   --p-mode contains \
   --p-include 'p__' \
   --p-exclude 'p__;,Chloroplast,Mitochondria,d__Eukaryota,d__Archaea' \
-  --o-filtered-table "$SAMPLE_DIR/6_${SAMPLE}_filtered_table_single.qza"
+  --o-filtered-table "$WORK/6_${SAMPLE}_filtered_table_single.qza"
 
 step "Collapsing to genus"
 qiime taxa collapse \
-  --i-table "$SAMPLE_DIR/6_${SAMPLE}_filtered_table_single.qza" \
-  --i-taxonomy "$SAMPLE_DIR/5_${SAMPLE}_taxonomy_single.qza" \
+  --i-table "$WORK/6_${SAMPLE}_filtered_table_single.qza" \
+  --i-taxonomy "$WORK/5_${SAMPLE}_taxonomy_single.qza" \
   --p-level 6 \
-  --o-collapsed-table "$SAMPLE_DIR/7_${SAMPLE}_collapse_genus.qza"
+  --o-collapsed-table "$WORK/7_${SAMPLE}_collapse_genus.qza"
 
 step "Exporting"
 qiime tools export \
-  --input-path "$SAMPLE_DIR/7_${SAMPLE}_collapse_genus.qza" \
-  --output-path "$SAMPLE_DIR/export"
+  --input-path "$WORK/7_${SAMPLE}_collapse_genus.qza" \
+  --output-path "$WORK/export"
 biom convert --to-tsv \
-  -i "$SAMPLE_DIR/export/feature-table.biom" \
-  -o "$SAMPLE_DIR/${SAMPLE}_genus.tsv"
+  -i "$WORK/export/feature-table.biom" \
+  -o "$WORK/${SAMPLE}_genus.tsv"
 
 step "Cleaning taxonomy"
 # Same taxonomy cleaning and contaminant removal as the NMWI training code
-python "$CLEAN" "$SAMPLE_DIR/${SAMPLE}_genus.tsv" "$SAMPLE_DIR/${SAMPLE}_genus_clean.tsv"
+python "$CLEAN" "$WORK/${SAMPLE}_genus.tsv" "$WORK/${SAMPLE}_genus_clean.tsv"
 
 # -----------------------------------------------------------------------------
 # PART 7. NMWI features and score (same formulas as the NMWI training code)
@@ -222,14 +253,19 @@ awk -F'[,\t]' -v s="$SAMPLE" '
     print "Feature\t" s
     for (i=1; i<=n; i++) printf "%s\t%.17g\n", f[i], c[f[i]]/total
   }
-' "$NMWI_COEF" "$SAMPLE_DIR/${SAMPLE}_genus_clean.tsv" > "$SAMPLE_DIR/${SAMPLE}_NMWI_features.tsv"
+' "$NMWI_COEF" "$WORK/${SAMPLE}_genus_clean.tsv" > "$WORK/${SAMPLE}_NMWI_features.tsv"
 
 step "Computing NMWI score"
 awk -F'[,\t]' -v s="$SAMPLE" '
   NR==FNR { coef[$1]=$2; next }
   FNR>1   { score += coef[$1] * $2 }
   END     { print "sample\tNMWI_score"; printf "%s\t%.17g\n", s, score + coef["Intercept"] }
-' "$NMWI_COEF" "$SAMPLE_DIR/${SAMPLE}_NMWI_features.tsv" > "$SCORE_FILE"
+' "$NMWI_COEF" "$WORK/${SAMPLE}_NMWI_features.tsv" > "$WORK/${SAMPLE}_NMWI_score.tsv"
+
+step "Saving results"
+# The score is saved last, so a score file always means a complete run
+mv "$WORK/${SAMPLE}_NMWI_features.tsv" "$SAMPLE_DIR/"
+mv "$WORK/${SAMPLE}_NMWI_score.tsv" "$SCORE_FILE"
 
 cat "$SCORE_FILE"
 echo "Done. Results in: $SAMPLE_DIR"

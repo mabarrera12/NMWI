@@ -60,6 +60,12 @@ fi
 mkdir -p "$OUT" && [ -w "$OUT" ] || die "cannot write to $OUT (choose another folder with -o)"
 OUT="$(cd "$OUT" && pwd)"
 
+# Only one download at a time in the same folder
+LOCK="$OUT/.downloading"
+mkdir "$LOCK" 2>/dev/null \
+  || die "another download is using $OUT. Wait for it to finish. If none is running, delete $LOCK"
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+
 TOTAL=$(awk 'NF {n++} END {print n}' "$SUMS")
 N=0
 while read -r want file; do
